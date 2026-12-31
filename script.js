@@ -603,25 +603,45 @@ const accountSubmit = document.getElementById("account-submit");
 const accountSignout = document.getElementById("account-signout");
 let accountMode = "signin";
 
+const accountCardButton = document.getElementById("account-card-btn");
+const accountCardTitle = document.getElementById("account-card-title");
+const accountCardStatus = document.getElementById("account-card-status");
+const accountAvatar = document.getElementById("account-avatar");
+const syncNowButton = document.getElementById("sync-now-btn");
+
 function updateCloudStatus(status) {
     if (accountSession) {
         accountSession.textContent = accountButton.dataset.email
             ? `${accountButton.dataset.email} · ${status}`
             : `No signed-in account · ${status}`;
     }
+    if (accountCardStatus && accountButton.dataset.email) {
+        accountCardStatus.textContent = status === "Synced"
+            ? "Cloud sync connected. Your learning data is backed up."
+            : "Cloud sync is updating...";
+    }
 }
 
 async function refreshAccount() {
     if (!supabaseClient) {
         accountButton.textContent = "Cloud unavailable";
+        accountCardButton.textContent = "Unavailable";
+        accountCardTitle.textContent = "Cloud sync unavailable";
+        accountCardStatus.textContent = "Check your internet connection or Supabase configuration.";
         accountSession.textContent = "Supabase client failed to load.";
         return;
     }
     const { data } = await supabaseClient.auth.getSession();
     const session = data?.session;
     if (session?.user) {
+        const email = session.user.email || "Signed in";
         accountButton.textContent = "Account";
-        accountButton.dataset.email = session.user.email || "Signed in";
+        accountButton.dataset.email = email;
+        accountCardButton.textContent = "Manage";
+        accountCardTitle.textContent = email;
+        accountCardStatus.textContent = "Cloud sync connected. Your learning data is backed up.";
+        accountAvatar.textContent = email.slice(0, 2).toUpperCase();
+        syncNowButton.hidden = false;
         accountHeading.textContent = "Cloud account";
         accountAuthFields.hidden = true;
         accountSignout.hidden = false;
@@ -630,6 +650,11 @@ async function refreshAccount() {
     } else {
         accountButton.textContent = "Sign in";
         delete accountButton.dataset.email;
+        accountCardButton.textContent = "Sign in";
+        accountCardTitle.textContent = "Sign in to sync your progress";
+        accountCardStatus.textContent = "Your learning data is saved locally on this device.";
+        accountAvatar.textContent = "LT";
+        syncNowButton.hidden = true;
         accountHeading.textContent = "Sign in";
         accountAuthFields.hidden = false;
         accountSignout.hidden = true;
@@ -640,6 +665,17 @@ async function refreshAccount() {
 accountButton.addEventListener("click", () => {
     accountDialog.showModal();
     refreshAccount();
+});
+accountCardButton.addEventListener("click", () => {
+    accountDialog.showModal();
+    refreshAccount();
+});
+syncNowButton.addEventListener("click", async () => {
+    syncNowButton.disabled = true;
+    syncNowButton.textContent = "Syncing...";
+    await syncEntriesToCloud(loadEntries());
+    syncNowButton.disabled = false;
+    syncNowButton.textContent = "Sync now";
 });
 document.getElementById("close-account").addEventListener("click", () => accountDialog.close());
 

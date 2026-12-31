@@ -58,6 +58,19 @@
             </div>
         </section>
 
+        <section class="card account-card" id="account-card" aria-label="Cloud account">
+            <div class="account-avatar" id="account-avatar">LT</div>
+            <div class="account-copy">
+                <p class="eyebrow">Cloud account</p>
+                <h2 id="account-card-title">Sign in to sync your progress</h2>
+                <p id="account-card-status">Your learning data is saved locally on this device.</p>
+            </div>
+            <div class="account-card-actions">
+                <button type="button" id="sync-now-btn" class="secondary-account-btn" hidden>Sync now</button>
+                <button type="button" id="account-card-btn" class="primary-account-btn">Sign in</button>
+            </div>
+        </section>
+
         <section class="card insight-card" id="analytics-section">
             <div class="card-heading">
                 <div>
@@ -243,6 +256,6 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="script.js?v=20261231-signin"></script>
+    <script src="script.js?v=20261231-account"></script>
 </body>
 </html>
