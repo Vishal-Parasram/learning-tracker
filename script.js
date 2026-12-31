@@ -4,7 +4,7 @@ const THEME_KEY = "learningTrackerTheme";
 const SUPABASE_URL = "https://tqyevyajwhwdmtqqqdgi.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_KKdQeRV-ZJrSZF0D7G4jpQ_jIlEOMj0";
 
-const supabase = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const form = document.getElementById("learning-form");
 const historyList = document.getElementById("history-list");
@@ -50,8 +50,8 @@ function saveEntries(entries) {
 }
 
 async function syncEntriesToCloud(entries) {
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
+    if (!supabaseClient) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
     const session = sessionData?.session;
     if (!session) return;
 
@@ -63,7 +63,7 @@ async function syncEntriesToCloud(entries) {
     }));
 
     if (rows.length > 0) {
-        const { error } = await supabase.from("learning_entries").upsert(rows, {
+        const { error } = await supabaseClient.from("learning_entries").upsert(rows, {
             onConflict: "user_id,entry_id"
         });
         if (error) console.error("Could not sync learning entries:", error);
@@ -72,10 +72,10 @@ async function syncEntriesToCloud(entries) {
 }
 
 async function deleteCloudEntry(entryId) {
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
+    if (!supabaseClient) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
     if (!sessionData?.session) return;
-    const { error } = await supabase
+    const { error } = await supabaseClient
         .from("learning_entries")
         .delete()
         .eq("entry_id", entryId);
@@ -83,10 +83,10 @@ async function deleteCloudEntry(entryId) {
 }
 
 async function clearCloudEntries() {
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
+    if (!supabaseClient) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
     if (!sessionData?.session) return;
-    const { error } = await supabase
+    const { error } = await supabaseClient
         .from("learning_entries")
         .delete()
         .neq("entry_id", "");
@@ -94,11 +94,11 @@ async function clearCloudEntries() {
 }
 
 async function loadCloudEntries() {
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
+    if (!supabaseClient) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
     if (!sessionData?.session) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseClient
         .from("learning_entries")
         .select("entry_id,payload,updated_at")
         .order("updated_at", { ascending: false });
@@ -612,12 +612,12 @@ function updateCloudStatus(status) {
 }
 
 async function refreshAccount() {
-    if (!supabase) {
+    if (!supabaseClient) {
         accountButton.textContent = "Cloud unavailable";
         accountSession.textContent = "Supabase client failed to load.";
         return;
     }
-    const { data } = await supabase.auth.getSession();
+    const { data } = await supabaseClient.auth.getSession();
     const session = data?.session;
     if (session?.user) {
         accountButton.textContent = "Account";
@@ -653,17 +653,17 @@ document.getElementById("account-signup").addEventListener("click", () => {
 
 accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!supabase) return;
+    if (!supabaseClient) return;
     const email = document.getElementById("account-email").value.trim();
     const password = document.getElementById("account-password").value;
     accountSubmit.disabled = true;
 
     if (accountMode === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabaseClient.auth.signUp({ email, password });
         if (error) alert(error.message);
         else alert("Account created. Check your email if confirmation is enabled.");
     } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) alert(error.message);
         else await refreshAccount();
     }
@@ -671,29 +671,29 @@ accountForm.addEventListener("submit", async (event) => {
 });
 
 accountSignout.addEventListener("click", async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    if (!supabaseClient) return;
+    await supabaseClient.auth.signOut();
     await refreshAccount();
     accountDialog.close();
 });
 
 document.getElementById("reset-password").addEventListener("click", async () => {
-    if (!supabase) return;
+    if (!supabaseClient) return;
     const email = document.getElementById("account-email").value.trim();
     if (!email) {
         document.getElementById("account-email").focus();
         alert("Enter your account email first.");
         return;
     }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
         redirectTo: window.location.href
     });
     if (error) alert(error.message);
     else alert("Password reset instructions have been sent to your email.");
 });
 
-if (supabase) {
-    supabase.auth.onAuthStateChange(async (event, session) => {
+if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange(async (event, session) => {
         if (event === "SIGNED_IN" && session) {
             await refreshAccount();
         } else if (event === "SIGNED_OUT") {
