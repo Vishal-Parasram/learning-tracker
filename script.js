@@ -637,9 +637,9 @@ async function refreshAccount() {
     }
 }
 
-accountButton.addEventListener("click", async () => {
-    await refreshAccount();
+accountButton.addEventListener("click", () => {
     accountDialog.showModal();
+    refreshAccount();
 });
 document.getElementById("close-account").addEventListener("click", () => accountDialog.close());
 
