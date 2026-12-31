@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Engineering Learning Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">Personal dashboard</p>
+            <h1>Learning Tracker</h1>
+        </div>
+        <div class="header-actions">
+            <button type="button" id="theme-btn" class="secondary-btn" title="Toggle theme">🌙</button>
+            <button type="button" id="reminder-btn" class="secondary-btn">Reminder</button>
+            <button type="button" id="export-btn" class="secondary-btn">Export Backup</button>
+            <label class="secondary-btn import-label" for="import-file">Import Backup</label>
+            <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </div>
+    </header>
+
+    <main>
+        <section id="summary-card" class="card summary-card" aria-label="Progress summary">
+            <h2>Progress Snapshot</h2>
+            <div class="summary-grid">
+                <article class="progress-item">
+                    <span>Sessions logged</span>
+                    <strong id="total-modules">0</strong>
+                </article>
+                <article class="progress-item">
+                    <span>Completed</span>
+                    <strong id="completed-modules">0</strong>
+                </article>
+                <article class="progress-item">
+                    <span>Total study time</span>
+                    <strong id="total-hours">0h</strong>
+                </article>
+                <article class="progress-item progress-overview">
+                    <div class="progress-label">
+                        <span>Overall progress</span>
+                        <strong id="progress-percentage">0%</strong>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div id="progress-bar"></div>
+                    </div>
+                </article>
+                <article class="progress-item">
+                    <span>Current streak</span>
+                    <strong id="streak-count">0 days</strong>
+                </article>
+                <article class="progress-item">
+                    <span>Weekly goal</span>
+                    <strong id="weekly-goal-progress">0 / 7h</strong>
+                </article>
+            </div>
+        </section>
+
+        <section class="card insight-card" id="analytics-section">
+            <div class="card-heading">
+                <div>
+                    <p class="eyebrow">Analytics</p>
+                    <h2>Learning insights</h2>
+                </div>
+                <div class="goal-editor">
+                    <label for="weekly-goal">Weekly target</label>
+                    <input type="number" id="weekly-goal" min="1" step="0.5" value="7">
+                    <span>hours</span>
+                </div>
+            </div>
+            <div class="chart-grid">
+                <article class="chart-card">
+                    <h3>Study hours this week</h3>
+                    <canvas id="hours-chart" height="180" aria-label="Bar chart of study hours this week"></canvas>
+                </article>
+                <article class="chart-card status-chart-card">
+                    <h3>Learning status</h3>
+                    <div id="status-chart" class="status-donut"><strong id="status-chart-center">0%</strong></div>
+                    <div id="status-legend" class="status-legend"></div>
+                </article>
+                <article class="chart-card">
+                    <h3>Confidence trend</h3>
+                    <canvas id="confidence-chart" height="180" aria-label="Line chart of confidence trend"></canvas>
+                </article>
+            </div>
+        </section>
+
+        <section class="card form-card" id="tracker-form-section">
+            <div class="card-heading">
+                <div>
+                    <p class="eyebrow">Daily journal</p>
+                    <h2 id="form-heading">Add learning session</h2>
+                </div>
+                <button type="button" id="cancel-edit-btn" class="text-btn" hidden>Cancel edit</button>
+            </div>
+            <form id="learning-form">
+                <div class="form-grid">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required>
+                </div>
+                <div class="form-grid">
+                    <label for="topic">Topic</label>
+                    <input type="text" id="topic" required maxlength="120" placeholder="Advanced SQL joins">
+                </div>
+                <div class="form-grid">
+                    <label for="resource">Resource link</label>
+                    <input type="url" id="resource" placeholder="https://example.com/course">
+                </div>
+                <div class="form-row">
+                    <div class="form-grid">
+                        <label for="hours">Estimated hours</label>
+                        <input type="number" id="hours" min="0" step="0.25" value="1" required>
+                    </div>
+                    <div class="form-grid">
+                        <label for="actual-time">Actual hours</label>
+                        <input type="number" id="actual-time" min="0" step="0.25" value="1" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-grid">
+                        <label for="status">Status</label>
+                        <select id="status" required>
+                            <option value="🟢 Completed">Completed</option>
+                            <option value="🟡 In Progress" selected>In Progress</option>
+                            <option value="⚪ To Do">To Do</option>
+                            <option value="🛑 Blocked">Blocked</option>
+                        </select>
+                    </div>
+                    <div class="form-grid">
+                        <label for="confidence">Confidence (1–5)</label>
+                        <input type="number" id="confidence" min="1" max="5" value="3" required>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <label for="category">Category</label>
+                    <select id="category">
+                        <option value="General">General</option>
+                        <option value="SQL">SQL</option>
+                        <option value="Python">Python</option>
+                        <option value="Cloud">Cloud</option>
+                        <option value="Data Warehousing">Data Warehousing</option>
+                        <option value="Big Data">Big Data</option>
+                        <option value="ETL/ELT">ETL / ELT</option>
+                        <option value="Data Modeling">Data Modeling</option>
+                        <option value="DevOps">DevOps</option>
+                    </select>
+                </div>
+                <div class="form-grid">
+                    <label for="notes">Key takeaway</label>
+                    <textarea id="notes" rows="3" maxlength="1000" placeholder="What did you learn?"></textarea>
+                </div>
+                <div class="form-grid">
+                    <label for="next-action">Next action</label>
+                    <textarea id="next-action" rows="3" maxlength="1000" placeholder="What will you do next?"></textarea>
+                </div>
+                <button type="submit" id="submit-btn">Add session</button>
+            </form>
+        </section>
+
+        <section class="card history-card">
+            <div class="history-heading">
+                <div>
+                    <p class="eyebrow">Your journey</p>
+                    <h2>Learning history</h2>
+                </div>
+                <button type="button" id="clear-btn" class="text-btn danger" hidden>Clear all</button>
+            </div>
+            <div class="history-tools">
+                <input type="search" id="search-input" placeholder="Search topic or takeaway…" aria-label="Search learning history">
+                <select id="filter-status" aria-label="Filter by status">
+                    <option value="all">All statuses</option>
+                    <option value="🟢 Completed">Completed</option>
+                    <option value="🟡 In Progress">In Progress</option>
+                    <option value="⚪ To Do">To Do</option>
+                    <option value="🛑 Blocked">Blocked</option>
+                </select>
+            </div>
+            <div id="history-list"></div>
+        </section>
+
+        <section class="card calendar-card" id="calendar-section">
+            <div class="history-heading">
+                <div>
+                    <p class="eyebrow">Study schedule</p>
+                    <h2 id="calendar-title">Learning calendar</h2>
+                </div>
+                <div class="calendar-actions">
+                    <button type="button" id="calendar-prev" class="text-btn" aria-label="Previous month">◀</button>
+                    <button type="button" id="calendar-today" class="text-btn">Today</button>
+                    <button type="button" id="calendar-next" class="text-btn" aria-label="Next month">▶</button>
+                </div>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true">
+                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div id="calendar-grid" class="calendar-grid"></div>
+        </section>
+    </main>
+
+    <dialog id="reminder-dialog">
+        <form id="reminder-form" method="dialog">
+            <div class="card-heading">
+                <div>
+                    <p class="eyebrow">Daily nudge</p>
+                    <h2>Study reminder</h2>
+                </div>
+                <button type="button" id="close-reminder" class="icon-btn" aria-label="Close">✕</button>
+            </div>
+            <label for="reminder-time">Reminder time</label>
+            <input type="time" id="reminder-time" value="20:00" required>
+            <p class="dialog-note">The website must be open in the browser for in-page reminders.</p>
+            <button type="submit" id="enable-reminder" class="primary-dialog-btn">Enable reminder</button>
+        </form>
+    </dialog>
+
+    <script src="script.js"></script>
+</body>
+</html>
