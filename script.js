@@ -1,6 +1,10 @@
 const STORAGE_KEY = "learningTrackerEntries";
 const SETTINGS_KEY = "learningTrackerSettings";
 const THEME_KEY = "learningTrackerTheme";
+const SUPABASE_URL = "https://tqyevyajwhwdmtqqqdgi.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_KKdQeRV-ZJrSZF0D7G4jpQ_jIlEOMj0";
+
+const supabase = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const form = document.getElementById("learning-form");
 const historyList = document.getElementById("history-list");
@@ -36,12 +40,90 @@ function loadEntries() {
 function saveEntries(entries) {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        syncEntriesToCloud(entries);
         return true;
     } catch (error) {
         console.error("Could not save learning entries:", error);
         alert("Your browser could not save this change. Export a backup and free up browser storage.");
         return false;
     }
+}
+
+async function syncEntriesToCloud(entries) {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const session = sessionData?.session;
+    if (!session) return;
+
+    const rows = entries.map((entry) => ({
+        user_id: session.user.id,
+        entry_id: entry.id,
+        payload: entry,
+        updated_at: new Date().toISOString()
+    }));
+
+    if (rows.length > 0) {
+        const { error } = await supabase.from("learning_entries").upsert(rows, {
+            onConflict: "user_id,entry_id"
+        });
+        if (error) console.error("Could not sync learning entries:", error);
+    }
+    updateCloudStatus("Synced");
+}
+
+async function deleteCloudEntry(entryId) {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session) return;
+    const { error } = await supabase
+        .from("learning_entries")
+        .delete()
+        .eq("entry_id", entryId);
+    if (error) console.error("Could not delete cloud entry:", error);
+}
+
+async function clearCloudEntries() {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session) return;
+    const { error } = await supabase
+        .from("learning_entries")
+        .delete()
+        .neq("entry_id", "");
+    if (error) console.error("Could not clear cloud entries:", error);
+}
+
+async function loadCloudEntries() {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session) return;
+
+    const { data, error } = await supabase
+        .from("learning_entries")
+        .select("entry_id,payload,updated_at")
+        .order("updated_at", { ascending: false });
+    if (error) {
+        console.error("Could not load cloud entries:", error);
+        updateCloudStatus("Local only");
+        return;
+    }
+
+    const localEntries = loadEntries();
+    const merged = new Map(localEntries.map((entry) => [entry.id, entry]));
+    (data || []).forEach((row) => {
+        if (!row.payload) return;
+        const localEntry = merged.get(row.entry_id);
+        if (!localEntry) {
+            merged.set(row.entry_id, row.payload);
+            return;
+        }
+        const cloudTime = new Date(row.updated_at).getTime();
+        const localTime = new Date(localEntry.updatedAt || 0).getTime();
+        if (cloudTime > localTime) merged.set(row.entry_id, row.payload);
+    });
+    saveEntries([...merged.values()]);
+    displayHistory();
+    updateCloudStatus("Synced");
 }
 
 function loadSettings() {
@@ -212,6 +294,7 @@ form.addEventListener("submit", (event) => {
     event.preventDefault();
     const entries = loadEntries();
     const data = {
+        updatedAt: new Date().toISOString(),
         date: document.getElementById("date").value,
         topic: document.getElementById("topic").value.trim(),
         resource: document.getElementById("resource").value.trim(),
@@ -267,14 +350,20 @@ historyList.addEventListener("click", (event) => {
     }
     if (event.target.closest(".delete-entry")) {
         if (!confirm(`Delete "${entry.topic}"?`)) return;
-        if (saveEntries(entries.filter((item) => item.id !== entry.id))) displayHistory();
+        if (saveEntries(entries.filter((item) => item.id !== entry.id))) {
+            deleteCloudEntry(entry.id);
+            displayHistory();
+        }
     }
 });
 
 cancelEditButton.addEventListener("click", resetForm);
 clearButton.addEventListener("click", () => {
     if (!confirm("Delete every learning session? Export a backup first if you may need it later.")) return;
-    if (saveEntries([])) displayHistory();
+    if (saveEntries([])) {
+        clearCloudEntries();
+        displayHistory();
+    }
 });
 searchInput.addEventListener("input", displayHistory);
 filterStatus.addEventListener("change", displayHistory);
@@ -464,6 +553,7 @@ document.getElementById("import-file").addEventListener("change", async (event) 
             .filter((entry) => entry && typeof entry.topic === "string" && typeof entry.date === "string")
             .map((entry) => ({
                 id: entry.id || `${Date.now()}-${Math.random()}`,
+                updatedAt: entry.updatedAt || new Date().toISOString(),
                 date: entry.date,
                 topic: entry.topic,
                 resource: entry.resource || "",
@@ -502,6 +592,115 @@ themeButton.addEventListener("click", () => {
     localStorage.setItem(THEME_KEY, theme);
     applyTheme(theme);
 });
+
+const accountDialog = document.getElementById("account-dialog");
+const accountForm = document.getElementById("account-form");
+const accountButton = document.getElementById("account-btn");
+const accountHeading = document.getElementById("account-heading");
+const accountSession = document.getElementById("account-session");
+const accountAuthFields = document.getElementById("account-auth-fields");
+const accountSubmit = document.getElementById("account-submit");
+const accountSignout = document.getElementById("account-signout");
+let accountMode = "signin";
+
+function updateCloudStatus(status) {
+    if (accountSession) {
+        accountSession.textContent = accountButton.dataset.email
+            ? `${accountButton.dataset.email} · ${status}`
+            : `No signed-in account · ${status}`;
+    }
+}
+
+async function refreshAccount() {
+    if (!supabase) {
+        accountButton.textContent = "Cloud unavailable";
+        accountSession.textContent = "Supabase client failed to load.";
+        return;
+    }
+    const { data } = await supabase.auth.getSession();
+    const session = data?.session;
+    if (session?.user) {
+        accountButton.textContent = "Account";
+        accountButton.dataset.email = session.user.email || "Signed in";
+        accountHeading.textContent = "Cloud account";
+        accountAuthFields.hidden = true;
+        accountSignout.hidden = false;
+        updateCloudStatus("Synced");
+        await loadCloudEntries();
+    } else {
+        accountButton.textContent = "Sign in";
+        delete accountButton.dataset.email;
+        accountHeading.textContent = "Sign in";
+        accountAuthFields.hidden = false;
+        accountSignout.hidden = true;
+        updateCloudStatus("Local only");
+    }
+}
+
+accountButton.addEventListener("click", async () => {
+    await refreshAccount();
+    accountDialog.showModal();
+});
+document.getElementById("close-account").addEventListener("click", () => accountDialog.close());
+
+document.getElementById("account-signup").addEventListener("click", () => {
+    accountMode = accountMode === "signup" ? "signin" : "signup";
+    accountHeading.textContent = accountMode === "signup" ? "Create account" : "Sign in";
+    accountSubmit.textContent = accountMode === "signup" ? "Create account" : "Sign in";
+    document.getElementById("account-signup").textContent =
+        accountMode === "signup" ? "Use sign in instead" : "Create account instead";
+});
+
+accountForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!supabase) return;
+    const email = document.getElementById("account-email").value.trim();
+    const password = document.getElementById("account-password").value;
+    accountSubmit.disabled = true;
+
+    if (accountMode === "signup") {
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) alert(error.message);
+        else alert("Account created. Check your email if confirmation is enabled.");
+    } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) alert(error.message);
+        else await refreshAccount();
+    }
+    accountSubmit.disabled = false;
+});
+
+accountSignout.addEventListener("click", async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    await refreshAccount();
+    accountDialog.close();
+});
+
+document.getElementById("reset-password").addEventListener("click", async () => {
+    if (!supabase) return;
+    const email = document.getElementById("account-email").value.trim();
+    if (!email) {
+        document.getElementById("account-email").focus();
+        alert("Enter your account email first.");
+        return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.href
+    });
+    if (error) alert(error.message);
+    else alert("Password reset instructions have been sent to your email.");
+});
+
+if (supabase) {
+    supabase.auth.onAuthStateChange(async (event, session) => {
+        if (event === "SIGNED_IN" && session) {
+            await refreshAccount();
+        } else if (event === "SIGNED_OUT") {
+            await refreshAccount();
+        }
+    });
+}
 
 const reminderDialog = document.getElementById("reminder-dialog");
 document.getElementById("reminder-btn").addEventListener("click", () => reminderDialog.showModal());
@@ -543,5 +742,6 @@ if (initialSettings.reminderTime) document.getElementById("reminder-time").value
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
 resetForm();
 displayHistory();
+refreshAccount();
 setInterval(checkReminder, 30000);
 window.addEventListener("resize", () => displayHistory());
